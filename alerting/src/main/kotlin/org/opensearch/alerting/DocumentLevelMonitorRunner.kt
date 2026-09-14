@@ -156,21 +156,12 @@ class DocumentLevelMonitorRunner : MonitorRunner() {
                     monitorCtx.clusterService!!,
                     monitorCtx.indexNameExpressionResolver!!
                 )
-                var lastWriteIndex: String? = null
-                if (IndexUtils.isAlias(indexName, monitorCtx.clusterService!!.state()) ||
-                    IndexUtils.isDataStream(indexName, monitorCtx.clusterService!!.state())
-                ) {
-                    lastWriteIndex = concreteIndices.find { lastRunContext.containsKey(it) }
-                    if (lastWriteIndex != null) {
-                        val lastWriteIndexCreationDate =
-                            IndexUtils.getCreationDateForIndex(lastWriteIndex, monitorCtx.clusterService!!.state())
-                        concreteIndices = IndexUtils.getNewestIndicesByCreationDate(
-                            concreteIndices,
-                            monitorCtx.clusterService!!.state(),
-                            lastWriteIndexCreationDate
-                        )
-                    }
-                }
+                // All concrete backing indices are scanned on every run. Seq_no watermarks
+                // ensure only documents added since the previous run are processed; sealed
+                // pre-rollover indices produce empty fan-outs at negligible cost. Any filter
+                // based on creation dates or write-index designation introduces assumptions
+                // (millisecond-precision timestamps, exclusive alias routing, ILM policy
+                // configuration) that cannot be safely enforced in the general case.
                 concreteIndicesSeenSoFar.addAll(concreteIndices)
                 val updatedIndexName = indexName.replace("*", "_")
                 updatedIndexNames.add(updatedIndexName)
@@ -200,20 +191,7 @@ class DocumentLevelMonitorRunner : MonitorRunner() {
                     // Drop shards the index no longer has (it was recreated or restored with fewer shards). Keeping them
                     // would send searches to shard ids that do not exist on every run.
                     indexUpdatedRunContext.keys.removeIf { key -> key.toIntOrNull()?.let { it >= shardCount } ?: false }
-                    if (IndexUtils.isAlias(indexName, monitorCtx.clusterService!!.state()) ||
-                        IndexUtils.isDataStream(indexName, monitorCtx.clusterService!!.state())
-                    ) {
-                        if (concreteIndexName == IndexUtils.getWriteIndex(
-                                indexName,
-                                monitorCtx.clusterService!!.state()
-                            )
-                        ) {
-                            updatedLastRunContext.remove(lastWriteIndex)
-                            updatedLastRunContext[concreteIndexName] = indexUpdatedRunContext
-                        }
-                    } else {
-                        updatedLastRunContext[concreteIndexName] = indexUpdatedRunContext
-                    }
+                    updatedLastRunContext[concreteIndexName] = indexUpdatedRunContext
 
                     for (i: Int in 0 until shardCount) {
                         val shard = i.toString()
