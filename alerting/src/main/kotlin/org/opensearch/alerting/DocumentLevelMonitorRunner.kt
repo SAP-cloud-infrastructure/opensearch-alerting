@@ -157,7 +157,7 @@ class DocumentLevelMonitorRunner : MonitorRunner() {
             val updatedIndexNames = mutableListOf<String>()
             val docLevelMonitorFanOutResponses: MutableList<DocLevelMonitorFanOutResponse> = mutableListOf()
             docLevelMonitorInput.indices.forEach { indexName ->
-                var concreteIndices = IndexUtils.resolveAllIndices(
+                val allPatternConcreteIndices = IndexUtils.resolveAllIndices(
                     listOf(indexName),
                     monitorCtx.clusterService!!,
                     monitorCtx.indexNameExpressionResolver!!
@@ -173,7 +173,7 @@ class DocumentLevelMonitorRunner : MonitorRunner() {
                 updatedIndexNames.add(updatedIndexName)
                 val conflictingFields = monitorCtx.docLevelMonitorQueries!!.getAllConflictingFields(
                     monitorCtx.clusterService!!.state(),
-                    concreteIndices
+                    allPatternConcreteIndices
                 )
 
                 concreteIndices.forEach { concreteIndexName ->
@@ -223,7 +223,7 @@ class DocumentLevelMonitorRunner : MonitorRunner() {
                         updatedIndexName,
                         concreteIndexName,
                         updatedIndexNames,
-                        concreteIndices,
+                        allPatternConcreteIndices,
                         conflictingFields.toList(),
                         matchingDocIdsPerIndex?.get(concreteIndexName),
                         findingIdsForMatchingDocIds
