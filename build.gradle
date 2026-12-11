@@ -22,7 +22,7 @@ buildscript {
             plugin_build += "-${buildVersionQualifier}"
         }
         if (isSnapshot) {
-            opensearch_build += "-SNAPSHOT"
+            //opensearch_build += "-SNAPSHOT"
             plugin_build += "-SNAPSHOT"
         }
         opensearch_no_snapshot = opensearch_version.replace("-SNAPSHOT","")
